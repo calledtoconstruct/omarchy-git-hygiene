@@ -1,0 +1,166 @@
+// Git repo hygiene model. Loaded by both the QML widget and the Node test
+// harness, so it must stay dependency-free.
+//
+// Input per repo is `git status --porcelain=v2 --branch` (a stable,
+// documented format). A repo is "dirty" when it has staged, unstaged,
+// unmerged, or untracked entries; "unpushed" when branch.ab reports ahead
+// of upstream. A branch with no upstream is reported as such, never counted
+// as unpushed (there is nothing to push to).
+
+var DEFAULT_ROOTS = ["~/code"]
+var DEFAULT_SCAN_MINUTES = 10
+var MAX_DEPTH = 3
+
+function normalizeRoots(value, home) {
+  var list = value
+  if (typeof list === "string") list = [list]
+  if (!list || typeof list.length !== "number" || list.length === 0) list = DEFAULT_ROOTS
+  var roots = []
+  for (var i = 0; i < list.length; i++) {
+    var root = String(list[i] == null ? "" : list[i]).trim()
+    if (root.length === 0) continue
+    if (root === "~") root = String(home || "")
+    else if (root.indexOf("~/") === 0) root = String(home || "") + root.slice(1)
+    if (root.indexOf("/") === 0) roots.push(root)
+  }
+  return roots
+}
+
+function scanIntervalMs(value) {
+  var minutes = Number(value)
+  if (!isFinite(minutes)) minutes = DEFAULT_SCAN_MINUTES
+  if (minutes <= 0) return 0
+  return Math.min(1440, Math.max(1, Math.floor(minutes))) * 60000
+}
+
+// Parse one repo's porcelain v2 output.
+function parseStatus(text) {
+  var lines = String(text == null ? "" : text).split("\n")
+  var status = {
+    branch: "",
+    hasUpstream: false,
+    ahead: 0,
+    behind: 0,
+    staged: 0,
+    unstaged: 0,
+    unmerged: 0,
+    untracked: 0
+  }
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i]
+    if (line.indexOf("# branch.head ") === 0) {
+      status.branch = line.slice("# branch.head ".length)
+    } else if (line.indexOf("# branch.upstream ") === 0) {
+      status.hasUpstream = true
+    } else if (line.indexOf("# branch.ab ") === 0) {
+      var match = /^# branch\.ab \+(\d+) -(\d+)$/.exec(line)
+      if (match) {
+        status.ahead = Number(match[1])
+        status.behind = Number(match[2])
+      }
+    } else if (line.indexOf("1 ") === 0 || line.indexOf("2 ") === 0) {
+      var xy = line.slice(2, 4)
+      if (xy.charAt(0) !== ".") status.staged += 1
+      if (xy.charAt(1) !== ".") status.unstaged += 1
+    } else if (line.indexOf("u ") === 0) {
+      status.unmerged += 1
+    } else if (line.indexOf("? ") === 0) {
+      status.untracked += 1
+    }
+  }
+  return status
+}
+
+function isDirty(status) {
+  return status.staged + status.unstaged + status.unmerged + status.untracked > 0
+}
+
+function isUnpushed(status) {
+  return status.hasUpstream && status.ahead > 0
+}
+
+function repoLabel(path) {
+  var parts = String(path == null ? "" : path).split("/")
+  while (parts.length > 0 && parts[parts.length - 1] === "") parts.pop()
+  return parts.length > 0 ? parts[parts.length - 1] : ""
+}
+
+// Summarize scanned repos into the badge state; attention lists are sorted
+// by label for a stable display.
+function summarize(repos) {
+  var list = repos && typeof repos.length === "number" ? repos : []
+  var dirty = []
+  var unpushed = []
+  for (var i = 0; i < list.length; i++) {
+    var repo = list[i]
+    if (!repo || !repo.status) continue
+    if (isDirty(repo.status)) dirty.push(repoLabel(repo.path))
+    if (isUnpushed(repo.status)) unpushed.push(repoLabel(repo.path))
+  }
+  dirty.sort()
+  unpushed.sort()
+  return {
+    total: list.length,
+    dirtyCount: dirty.length,
+    unpushedCount: unpushed.length,
+    attention: dirty.length + unpushed.length > 0,
+    dirty: dirty,
+    unpushed: unpushed
+  }
+}
+
+// Tooltip line: "3 dirty (nexus, dots, +1) · 1 unpushed (game-mode)".
+function summaryLine(summary) {
+  if (!summary || summary.total === 0) return "No repos scanned yet"
+  if (!summary.attention) return summary.total + " repos clean"
+  function names(list) {
+    if (list.length === 0) return ""
+    var shown = list.slice(0, 3).join(", ")
+    if (list.length > 3) shown += ", +" + (list.length - 3)
+    return " (" + shown + ")"
+  }
+  var parts = []
+  if (summary.dirtyCount > 0) parts.push(summary.dirtyCount + " dirty" + names(summary.dirty))
+  if (summary.unpushedCount > 0) parts.push(summary.unpushedCount + " unpushed" + names(summary.unpushed))
+  return parts.join(" · ")
+}
+
+// The find invocation that enumerates repos under the roots: .git may be a
+// directory (normal clone) or a file (worktree/submodule).
+function findCommand(roots) {
+  return ["find"].concat(roots, [
+    "-maxdepth", String(MAX_DEPTH), "-name", ".git",
+    "(", "-type", "d", "-o", "-type", "f", ")", "-printf", "%h\\n"
+  ])
+}
+
+function parseFindOutput(text) {
+  var lines = String(text == null ? "" : text).split("\n")
+  var repos = []
+  var seen = {}
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim()
+    if (line.length === 0 || seen[line]) continue
+    seen[line] = true
+    repos.push(line)
+  }
+  repos.sort()
+  return repos
+}
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    DEFAULT_ROOTS: DEFAULT_ROOTS,
+    DEFAULT_SCAN_MINUTES: DEFAULT_SCAN_MINUTES,
+    normalizeRoots: normalizeRoots,
+    scanIntervalMs: scanIntervalMs,
+    parseStatus: parseStatus,
+    isDirty: isDirty,
+    isUnpushed: isUnpushed,
+    repoLabel: repoLabel,
+    summarize: summarize,
+    summaryLine: summaryLine,
+    findCommand: findCommand,
+    parseFindOutput: parseFindOutput
+  }
+}

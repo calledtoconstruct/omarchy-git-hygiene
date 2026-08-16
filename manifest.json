@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "community.git-hygiene",
+  "name": "Git Hygiene",
+  "version": "0.1.0",
+  "author": "devmobasa",
+  "description": "Bar badge counting dirty and unpushed git repos across your project roots",
+  "license": "MIT",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "GitHygieneWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Git Hygiene",
+    "description": "Dirty and unpushed repo badge",
+    "category": "Plugin",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
