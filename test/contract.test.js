@@ -32,11 +32,11 @@ assert.match(widget, /GitHygieneModel\.summarize/, 'the badge state comes from t
 assert.match(widget, /GitHygieneModel\.normalizeRoots/, 'roots validate through the model')
 assert.match(widget, /"git", "-C", next, "status", "--porcelain=v2", "--branch"/,
   'per-repo status is a fixed argument array')
-assert.equal((widget.match(/\bProcess\s*\{/g) || []).length, 2,
-  'one find process and one reusable git process, nothing else')
+assert.equal((widget.match(/\bProcess\s*\{/g) || []).length, 3,
+  'one find process, one reusable git process, and one fixed-argument folder opener')
 assert.match(widget, /if \(scanning \|\| roots\.length === 0\) return/, 'scans are serialized')
-assert.equal((widget.match(/could not be started/g) || []).length, 2,
-  'both processes have start-failure guards')
+assert.equal((widget.match(/could not be started/g) || []).length, 3,
+  'all three processes have start-failure guards')
 
 // Cadence: the interval is user-configurable, floored at one minute, and
 // zero disables it entirely.
@@ -46,6 +46,16 @@ assert.match(widget, /GitHygieneModel\.scanIntervalMs/)
 
 assert.doesNotMatch(widget, /execDetached|bash -c|sh -c/)
 assert.doesNotMatch(widget, /#[0-9a-fA-F]{6}/)
+
+// Click opens a keyboard-accessible, scrollable repository browser. Folder
+// paths still come only from the discovered repo list and never enter a shell.
+assert.match(widget, /KeyboardPanel \{/)
+assert.match(widget, /ListView \{/)
+assert.match(widget, /Qt\.Key_PageDown/)
+assert.match(widget, /Qt\.Key_PageUp/)
+assert.match(widget, /\["xdg-open", path\]/)
+assert.match(widget, /if \(!allowed\) return/)
+assert.match(widget, /onClicked: root\.openRepo\(repoRow\.modelData\.path\)/)
 
 assert.match(widget, /IpcHandler \{/)
 assert.match(widget, /target: "community\.git-hygiene"/)

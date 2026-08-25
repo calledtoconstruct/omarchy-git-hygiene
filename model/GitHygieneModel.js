@@ -85,6 +85,25 @@ function repoLabel(path) {
   return parts.length > 0 ? parts[parts.length - 1] : ""
 }
 
+function repoNeedsAttention(repo) {
+  return !!(repo && repo.status && (isDirty(repo.status) || isUnpushed(repo.status)))
+}
+
+function repoStatusLine(repo) {
+  if (!repo || !repo.status) return "Status unavailable"
+  var status = repo.status
+  var parts = []
+  if (status.staged > 0) parts.push(status.staged + " staged")
+  if (status.unstaged > 0) parts.push(status.unstaged + " modified")
+  if (status.unmerged > 0) parts.push(status.unmerged + " conflicted")
+  if (status.untracked > 0) parts.push(status.untracked + " untracked")
+  if (status.ahead > 0) parts.push(status.ahead + " ahead")
+  if (status.behind > 0) parts.push(status.behind + " behind")
+  if (parts.length === 0) parts.push("Clean")
+  if (status.branch) parts.push(status.branch)
+  return parts.join(" · ")
+}
+
 // Summarize scanned repos into the badge state; attention lists are sorted
 // by label for a stable display.
 function summarize(repos) {
@@ -158,6 +177,8 @@ if (typeof module !== "undefined") {
     isDirty: isDirty,
     isUnpushed: isUnpushed,
     repoLabel: repoLabel,
+    repoNeedsAttention: repoNeedsAttention,
+    repoStatusLine: repoStatusLine,
     summarize: summarize,
     summaryLine: summaryLine,
     findCommand: findCommand,
