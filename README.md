@@ -20,7 +20,7 @@ the list.
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/devmobasa/omarchy-git-hygiene --enable
+omarchy plugin add https://github.com/calledtoconstruct/omarchy-git-hygiene --enable
 ```
 
 ## Settings
@@ -31,6 +31,11 @@ Inline on the bar layout entry (`omarchy bar set community.git-hygiene <key> <va
 | --- | --- | --- |
 | `roots` | `["~/code"]` | Directories scanned (3 levels deep) for repos |
 | `scanIntervalMinutes` | `10` | Ambient rescan cadence; `0` scans only on click |
+| `fetchOnScan` | `Off` | `On` runs `git fetch --all --prune` before each repo's local scan |
+
+The list has Fetch all. The detail view has Fetch for that repo. Interval
+scans do not fetch unless `fetchOnScan` is `On`. Fetch never prompts for
+credentials (`GIT_TERMINAL_PROMPT=0`).
 
 ## Scripting
 

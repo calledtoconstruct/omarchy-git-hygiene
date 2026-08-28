@@ -37,6 +37,11 @@ assert.match(widget, /GitHygieneModel\.normalizeRoots/, 'roots validate through 
 assert.match(widget, /GitHygieneModel\.statusCommand/, 'status argv comes from the model')
 assert.match(widget, /GitHygieneModel\.remoteCommand/, 'remote argv comes from the model')
 assert.match(widget, /GitHygieneModel\.forEachRefCommand/, 'for-each-ref argv comes from the model')
+assert.match(widget, /GitHygieneModel\.fetchCommand/, 'fetch argv comes from the model')
+assert.match(widget, /GitHygieneModel\.fetchOnScanEnabled/, 'interval fetch is gated by the model')
+assert.match(widget, /GIT_TERMINAL_PROMPT/)
+assert.match(widget, /function requestFetchAll\(/)
+assert.match(widget, /function requestFetchRepo\(/)
 assert.doesNotMatch(widget, /"git", "-C", next, "status"/)
 assert.equal((widget.match(/\bProcess\s*\{/g) || []).length, 3,
   'one find process, one reusable git process, and one fixed-argument folder opener')
