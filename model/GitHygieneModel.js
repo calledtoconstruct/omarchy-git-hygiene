@@ -197,6 +197,14 @@ function forEachRefCommand(path) {
     "refs/heads", "refs/remotes"]
 }
 
+function fetchCommand(path) {
+  return ["git", "-C", String(path || ""), "fetch", "--all", "--prune"]
+}
+
+function fetchOnScanEnabled(value) {
+  return String(value == null ? "Off" : value) === "On"
+}
+
 function parseRemotes(text) {
   var lines = String(text == null ? "" : text).split("\n")
   var remotes = []
@@ -293,18 +301,20 @@ function emptyRepo(path) {
     remotes: [],
     status: null,
     localBranches: [],
-    remoteOnly: []
+    remoteOnly: [],
+    fetchError: ""
   }
 }
 
-function assembleRepo(path, status, remotes, refs) {
+function assembleRepo(path, status, remotes, refs, fetchError) {
   var parsed = refs && typeof refs === "object" ? refs : { localBranches: [], remoteOnly: [] }
   return {
     path: String(path || ""),
     remotes: remotes && typeof remotes.length === "number" ? remotes : [],
     status: status || null,
     localBranches: parsed.localBranches || [],
-    remoteOnly: parsed.remoteOnly || []
+    remoteOnly: parsed.remoteOnly || [],
+    fetchError: String(fetchError || "")
   }
 }
 
@@ -330,6 +340,8 @@ if (typeof module !== "undefined") {
     parseRemotes: parseRemotes,
     parseRefs: parseRefs,
     emptyRepo: emptyRepo,
-    assembleRepo: assembleRepo
+    assembleRepo: assembleRepo,
+    fetchCommand: fetchCommand,
+    fetchOnScanEnabled: fetchOnScanEnabled
   }
 }
