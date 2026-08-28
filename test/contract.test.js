@@ -53,15 +53,23 @@ assert.match(widget, /GitHygieneModel\.scanIntervalMs/)
 assert.doesNotMatch(widget, /execDetached|bash -c|sh -c/)
 assert.doesNotMatch(widget, /#[0-9a-fA-F]{6}/)
 
-// Click opens a keyboard-accessible, scrollable repository browser. Folder
-// paths still come only from the discovered repo list and never enter a shell.
+// Two-level panel: Enter/click drills in, o opens the folder, Esc/h on
+// detail returns to the list. Folder paths still come only from the
+// discovered repo list and never enter a shell.
 assert.match(widget, /KeyboardPanel \{/)
 assert.match(widget, /ListView \{/)
 assert.match(widget, /Qt\.Key_PageDown/)
 assert.match(widget, /Qt\.Key_PageUp/)
+assert.match(widget, /function drillIn\(/)
+assert.match(widget, /function backToList\(/)
+assert.match(widget, /panelLevel/)
+assert.match(widget, /event\.text === "o"/)
+assert.match(widget, /event\.text === "h"/)
+assert.match(widget, /onClicked: root\.drillIn\(/)
 assert.match(widget, /\["xdg-open", path\]/)
 assert.match(widget, /if \(!allowed\) return/)
-assert.match(widget, /onClicked: root\.openRepo\(repoRow\.modelData\.path\)/)
+assert.doesNotMatch(widget, /onClicked: root\.openRepo\(/)
+assert.doesNotMatch(widget, /checkout/)
 
 assert.match(widget, /IpcHandler \{/)
 assert.match(widget, /target: "community\.git-hygiene"/)
