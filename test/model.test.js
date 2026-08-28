@@ -55,7 +55,7 @@ assert.equal(model.isDirty(messyStatus), true)
 assert.equal(model.isUnpushed(messyStatus), true)
 assert.equal(model.repoNeedsAttention({ path: '/r/messy', status: messyStatus }), true)
 assert.equal(model.repoStatusLine({ path: '/r/messy', status: messyStatus }),
-  '3 staged · 2 modified · 1 conflicted · 2 untracked · 2 ahead · 1 behind · feature')
+  '3 staged · 2 modified · 1 conflicted · 2 untracked · 2 ahead · 1 behind · feature · 0 remotes')
 
 // No upstream: never counted as unpushed (nothing to push to).
 const noUpstream = model.parseStatus('# branch.head local\n')
@@ -64,8 +64,26 @@ assert.equal(model.isUnpushed(noUpstream), false)
 
 assert.equal(model.parseStatus('').branch, '')
 assert.equal(model.isDirty(model.parseStatus(null)), false)
-assert.equal(model.repoStatusLine({ path: '/r/clean', status: cleanStatus }), 'Clean · master')
+assert.equal(model.repoStatusLine({ path: '/r/clean', status: cleanStatus }), 'Clean · master · 0 remotes')
 assert.equal(model.repoStatusLine(null), 'Status unavailable')
+
+const inventoryRepo = {
+  path: '/r/omarchy',
+  status: cleanStatus,
+  remotes: ['origin', 'upstream'],
+  localBranches: [
+    { name: 'main', current: true, tracks: 'origin/main', onRemote: true, ahead: 0, behind: 0 },
+    { name: 'feat/x', current: false, tracks: '', onRemote: false, ahead: 0, behind: 0 }
+  ],
+  remoteOnly: [{ remote: 'origin', name: 'dependabot/foo' }]
+}
+assert.equal(model.repoStatusLine(inventoryRepo),
+  'Clean · master · 2 remotes · 1 local-only · 1 remote-only')
+assert.equal(model.repoNeedsAttention(inventoryRepo), false)
+const onlyInventory = model.summarize([inventoryRepo])
+assert.equal(onlyInventory.attention, false)
+assert.equal(onlyInventory.dirtyCount, 0)
+assert.equal(onlyInventory.unpushedCount, 0)
 
 // ---- summary ----------------------------------------------------------------
 
