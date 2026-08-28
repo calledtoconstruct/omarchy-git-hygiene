@@ -190,4 +190,14 @@ assert.equal(assembled.localBranches.length, 4)
 assert.equal(model.emptyRepo('/r/b').status, null)
 assert.deepEqual(model.emptyRepo('/r/b').remotes, [])
 
+assert.deepEqual(model.fetchCommand('/r/a'),
+  ['git', '-C', '/r/a', 'fetch', '--all', '--prune'])
+assert.equal(model.fetchOnScanEnabled(undefined), false)
+assert.equal(model.fetchOnScanEnabled('Off'), false)
+assert.equal(model.fetchOnScanEnabled('On'), true)
+
+const withFetchError = model.assembleRepo('/r/a', cleanStatus, ['origin'], refs, 'auth failed')
+assert.equal(withFetchError.fetchError, 'auth failed')
+assert.equal(model.assembleRepo('/r/a', cleanStatus, ['origin'], refs).fetchError, '')
+
 console.log('ok - git hygiene model')
