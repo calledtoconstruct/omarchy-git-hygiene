@@ -295,14 +295,14 @@ function parseRefs(text, currentBranch) {
   return { localBranches: localBranches, remoteOnly: remoteOnly }
 }
 
-function emptyRepo(path) {
+function emptyRepo(path, fetchError) {
   return {
     path: String(path || ""),
     remotes: [],
     status: null,
     localBranches: [],
     remoteOnly: [],
-    fetchError: ""
+    fetchError: String(fetchError || "")
   }
 }
 

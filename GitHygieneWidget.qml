@@ -31,6 +31,7 @@ BarWidget {
   property string panelLevel: "list"
   property string detailPath: ""
   property int detailBranchIndex: 0
+  property bool fetchThisScan: false
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
@@ -155,8 +156,65 @@ BarWidget {
     if (scanning || roots.length === 0) return
     scanning = true
     scanError = ""
+    fetchThisScan = GitHygieneModel.fetchOnScanEnabled(setting("fetchOnScan", "Off"))
+    gitProcess.replacePath = ""
     findProcess.command = GitHygieneModel.findCommand(roots)
     runProcess(findProcess)
+  }
+
+  function requestFetchAll() {
+    if (scanning) return
+    var paths = []
+    for (var i = 0; i < scannedRepos.length; i++) paths.push(scannedRepos[i].path)
+    scanning = true
+    scanError = ""
+    fetchThisScan = true
+    gitProcess.replacePath = ""
+    if (paths.length === 0) {
+      findProcess.command = GitHygieneModel.findCommand(roots)
+      runProcess(findProcess)
+      return
+    }
+    pendingRepos = paths
+    scannedRepos = []
+    scanNextRepo()
+  }
+
+  function requestFetchRepo(path) {
+    if (scanning || !path) return
+    scanning = true
+    scanError = ""
+    fetchThisScan = true
+    gitProcess.replacePath = path
+    pendingRepos = [path]
+    scanNextRepo()
+  }
+
+  function elideGitError(text) {
+    var value = String(text || "").replace(/\s+/g, " ").trim()
+    return value.length > 140 ? value.substring(0, 137) + "…" : value
+  }
+
+  function commitRepo(repo) {
+    if (gitProcess.replacePath !== "") {
+      var next = []
+      var found = false
+      for (var i = 0; i < scannedRepos.length; i++) {
+        if (scannedRepos[i].path === gitProcess.replacePath) {
+          next.push(repo)
+          found = true
+        } else {
+          next.push(scannedRepos[i])
+        }
+      }
+      if (!found) next.push(repo)
+      scannedRepos = next
+      gitProcess.replacePath = ""
+      finishScan("")
+      return
+    }
+    scannedRepos = scannedRepos.concat([repo])
+    scanNextRepo()
   }
 
   function finishScan(message) {
@@ -176,7 +234,9 @@ BarWidget {
     gitProcess.repoPath = next
     gitProcess.draftStatus = null
     gitProcess.draftRemotes = []
-    startGit("status", GitHygieneModel.statusCommand(next))
+    gitProcess.draftFetchError = ""
+    if (fetchThisScan) startGit("fetch", GitHygieneModel.fetchCommand(next))
+    else startGit("status", GitHygieneModel.statusCommand(next))
   }
 
   function startGit(phase, command) {
@@ -185,12 +245,18 @@ BarWidget {
     Qt.callLater(function () { root.runProcess(gitProcess) })
   }
 
-  function handleGitExit(exitCode, text) {
+  function handleGitExit(exitCode, text, stderrText) {
     var phase = gitProcess.phase
+    if (phase === "fetch") {
+      gitProcess.draftFetchError = exitCode !== 0
+        ? root.elideGitError(stderrText || text || "git fetch failed")
+        : ""
+      startGit("status", GitHygieneModel.statusCommand(gitProcess.repoPath))
+      return
+    }
     if (phase === "status") {
       if (exitCode !== 0) {
-        root.scannedRepos = root.scannedRepos.concat([GitHygieneModel.emptyRepo(gitProcess.repoPath)])
-        root.scanNextRepo()
+        root.commitRepo(GitHygieneModel.emptyRepo(gitProcess.repoPath, gitProcess.draftFetchError))
         return
       }
       gitProcess.draftStatus = GitHygieneModel.parseStatus(text)
@@ -206,10 +272,8 @@ BarWidget {
     var refs = exitCode === 0
       ? GitHygieneModel.parseRefs(text, status ? status.branch : "")
       : { localBranches: [], remoteOnly: [] }
-    root.scannedRepos = root.scannedRepos.concat([
-      GitHygieneModel.assembleRepo(gitProcess.repoPath, status, gitProcess.draftRemotes, refs)
-    ])
-    root.scanNextRepo()
+    root.commitRepo(GitHygieneModel.assembleRepo(
+      gitProcess.repoPath, status, gitProcess.draftRemotes, refs, gitProcess.draftFetchError))
   }
 
   // Quickshell emits no `exited` when a binary cannot be started, only
@@ -243,17 +307,24 @@ BarWidget {
     property string phase: "status"
     property var draftStatus: null
     property var draftRemotes: []
+    property string draftFetchError: ""
+    property string replacePath: ""
     command: ["git", "--version"]
+    environment: ({ GIT_TERMINAL_PROMPT: "0" })
     onRunningChanged: if (!running && !exitSeen) root.finishScan("git could not be started")
 
     stdout: StdioCollector {
       id: gitStdout
       waitForEnd: true
     }
+    stderr: StdioCollector {
+      id: gitStderr
+      waitForEnd: true
+    }
 
     onExited: function (exitCode) {
       exitSeen = true
-      root.handleGitExit(exitCode, String(gitStdout.text || ""))
+      root.handleGitExit(exitCode, String(gitStdout.text || ""), String(gitStderr.text || ""))
     }
   }
 
@@ -389,6 +460,8 @@ BarWidget {
             width: parent.width - refreshButton.width - parent.spacing
               - (backButton.visible ? backButton.width + parent.spacing : 0)
               - (openFolderButton.visible ? openFolderButton.width + parent.spacing : 0)
+              - (fetchAllButton.visible ? fetchAllButton.width + parent.spacing : 0)
+              - (fetchRepoButton.visible ? fetchRepoButton.width + parent.spacing : 0)
             spacing: Style.space(2)
 
             Text {
@@ -428,6 +501,27 @@ BarWidget {
           }
 
           Button {
+            id: fetchAllButton
+            visible: root.panelLevel === "list"
+            bordered: true
+            text: "Fetch all"
+            enabled: !root.scanning
+            onClicked: root.requestFetchAll()
+          }
+
+          Button {
+            id: fetchRepoButton
+            visible: root.panelLevel === "detail"
+            bordered: true
+            text: "Fetch"
+            enabled: !root.scanning && root.currentRepo() !== null
+            onClicked: {
+              var repo = root.currentRepo()
+              if (repo) root.requestFetchRepo(repo.path)
+            }
+          }
+
+          Button {
             id: refreshButton
             bordered: true
             iconText: "󰑓"
@@ -439,8 +533,15 @@ BarWidget {
 
         Text {
           visible: root.scanError !== "" || root.openError !== ""
+            || (root.currentRepo() && root.currentRepo().fetchError)
           width: parent.width
-          text: root.openError !== "" ? root.openError : root.scanError
+          text: root.openError !== ""
+            ? root.openError
+            : (root.scanError !== ""
+              ? root.scanError
+              : (root.currentRepo() && root.currentRepo().fetchError
+                ? root.currentRepo().fetchError
+                : ""))
           color: Color.urgent
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
@@ -513,7 +614,8 @@ BarWidget {
             anchors.left: repoName.left
             anchors.right: openGlyph.left
             anchors.rightMargin: Style.space(8)
-            text: GitHygieneModel.repoStatusLine(repoRow.modelData)
+            text: (repoRow.modelData.fetchError ? "Fetch failed · " : "")
+              + GitHygieneModel.repoStatusLine(repoRow.modelData)
             color: Qt.darker(Color.popups.text, 1.25)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
