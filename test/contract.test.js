@@ -71,6 +71,16 @@ assert.match(widget, /if \(!allowed\) return/)
 assert.doesNotMatch(widget, /onClicked: root\.openRepo\(/)
 assert.doesNotMatch(widget, /checkout/)
 
+// Header actions share one height. Omarchy Button.iconSize defaults to
+// Style.font.icon, which is taller than the body label, so a Refresh
+// icon otherwise lifts that one control off the text-only buttons.
+assert.match(widget, /headerControlHeight/)
+assert.match(widget, /id: headerActions/)
+assert.ok((widget.match(/implicitHeight: root\.headerControlHeight/g) || []).length >= 3,
+  'header actions use the shared height')
+assert.ok((widget.match(/iconSize: Style\.font\.body/g) || []).length >= 3,
+  'header icons match the label size instead of Style.font.icon')
+
 assert.match(widget, /IpcHandler \{/)
 assert.match(widget, /target: "community\.git-hygiene"/)
 

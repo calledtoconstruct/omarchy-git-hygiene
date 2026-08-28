@@ -35,6 +35,12 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
+  // Omarchy Button.iconSize defaults to Style.font.icon, taller than the
+  // body label. Header actions share this height so an icon cannot lift
+  // one control off its neighbors. Same pattern as omarchy.reminders.
+  readonly property real headerControlHeight: Math.max(
+    Style.space(34), Style.font.body + Style.spacing.controlPaddingY * 2)
+
   function open() {
     opened = true
     panelLevel = "list"
@@ -381,17 +387,20 @@ BarWidget {
         anchors.right: parent.right
         spacing: Style.space(5)
 
-        Row {
+        Item {
           width: parent.width
-          spacing: Style.space(8)
+          implicitHeight: Math.max(headerTitles.implicitHeight, headerActions.implicitHeight)
 
           Column {
-            width: parent.width - refreshButton.width - parent.spacing
-              - (backButton.visible ? backButton.width + parent.spacing : 0)
-              - (openFolderButton.visible ? openFolderButton.width + parent.spacing : 0)
+            id: headerTitles
+            anchors.left: parent.left
+            anchors.right: headerActions.left
+            anchors.rightMargin: Style.space(8)
+            anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(2)
 
             Text {
+              width: parent.width
               text: root.panelLevel === "detail" && root.currentRepo()
                 ? GitHygieneModel.repoLabel(root.currentRepo().path)
                 : "Git repositories"
@@ -399,6 +408,7 @@ BarWidget {
               font.family: Style.font.family
               font.pixelSize: Style.font.heading
               font.bold: true
+              elide: Text.ElideRight
             }
 
             Text {
@@ -411,29 +421,44 @@ BarWidget {
             }
           }
 
-          Button {
-            id: backButton
-            visible: root.panelLevel === "detail"
-            bordered: true
-            text: "Back"
-            onClicked: root.backToList()
-          }
+          Row {
+            id: headerActions
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(6)
 
-          Button {
-            id: openFolderButton
-            visible: root.panelLevel === "detail"
-            bordered: true
-            text: "Open"
-            onClicked: root.openSelectedFolder()
-          }
+            Button {
+              id: backButton
+              visible: root.panelLevel === "detail"
+              bordered: true
+              iconText: "󰁍"
+              text: "Back"
+              iconSize: Style.font.body
+              implicitHeight: root.headerControlHeight
+              onClicked: root.backToList()
+            }
 
-          Button {
-            id: refreshButton
-            bordered: true
-            iconText: "󰑓"
-            text: "Refresh"
-            enabled: !root.scanning
-            onClicked: root.requestScan()
+            Button {
+              id: openFolderButton
+              visible: root.panelLevel === "detail"
+              bordered: true
+              iconText: "󰉋"
+              text: "Open"
+              iconSize: Style.font.body
+              implicitHeight: root.headerControlHeight
+              onClicked: root.openSelectedFolder()
+            }
+
+            Button {
+              id: refreshButton
+              bordered: true
+              iconText: "󰑓"
+              text: "Refresh"
+              iconSize: Style.font.body
+              implicitHeight: root.headerControlHeight
+              enabled: !root.scanning
+              onClicked: root.requestScan()
+            }
           }
         }
 
