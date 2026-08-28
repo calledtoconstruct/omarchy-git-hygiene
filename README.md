@@ -20,7 +20,7 @@ the list.
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/calledtoconstruct/omarchy-git-hygiene --enable
+omarchy plugin add https://github.com/devmobasa/omarchy-git-hygiene --enable
 ```
 
 ## Settings
