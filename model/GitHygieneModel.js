@@ -89,6 +89,15 @@ function repoNeedsAttention(repo) {
   return !!(repo && repo.status && (isDirty(repo.status) || isUnpushed(repo.status)))
 }
 
+function countLocalOnly(branches) {
+  var list = branches && typeof branches.length === "number" ? branches : []
+  var n = 0
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && list[i].onRemote !== true) n += 1
+  }
+  return n
+}
+
 function repoStatusLine(repo) {
   if (!repo || !repo.status) return "Status unavailable"
   var status = repo.status
@@ -101,6 +110,12 @@ function repoStatusLine(repo) {
   if (status.behind > 0) parts.push(status.behind + " behind")
   if (parts.length === 0) parts.push("Clean")
   if (status.branch) parts.push(status.branch)
+  var remoteCount = repo.remotes && typeof repo.remotes.length === "number" ? repo.remotes.length : 0
+  parts.push(remoteCount === 1 ? "1 remote" : remoteCount + " remotes")
+  var localOnly = countLocalOnly(repo.localBranches)
+  if (localOnly > 0) parts.push(localOnly + " local-only")
+  var remoteOnly = repo.remoteOnly && typeof repo.remoteOnly.length === "number" ? repo.remoteOnly.length : 0
+  if (remoteOnly > 0) parts.push(remoteOnly + " remote-only")
   return parts.join(" · ")
 }
 
